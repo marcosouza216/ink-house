@@ -17,19 +17,16 @@
     <button class="menu-button" aria-label="開啟選單"><i></i><i></i></button>
     <nav>
       <a href="#home">主頁</a>
-      <a href="#courses" data-jump-audience="kids">兒童課程</a>
-      <a href="#courses" data-jump-audience="adult">成人課程</a>
+      <a href="#courses">兒童課程</a>
+      <a href="#courses">成人課程</a>
       <a href="#schedule">時間表</a>
+      <a href="about.html">關於我們</a>
       <a href="#contact">聯絡我們</a>
     </nav>
   </header>
   <main>
     <section class="hero home-slideshow" id="home" aria-label="賞心學堂相片輪播">
-      <div class="hero-slides">
-        <div class="hero-slide active"><img src="assets/images/instagram-pet-course.jpg" alt="賞心學堂藝術課程"></div>
-        <div class="hero-slide slide-placeholder"><span>學堂空間照片</span><small>HOME SLIDE 02</small></div>
-        <div class="hero-slide slide-placeholder"><span>課堂創作照片</span><small>HOME SLIDE 03</small></div>
-      </div>
+      <div class="hero-slides"></div>
       <div class="hero-shade"></div>
       <div class="hero-copy">
         <p class="kicker">WELCOME TO INK HOUSE</p>
@@ -43,11 +40,7 @@
     <section class="page-content home-courses" id="courses">
       <p class="kicker">ART COURSES</p>
       <h2>藝術課程</h2>
-      <p>先選擇兒童班或成人班，點進課程即可查看詳情並預約試堂</p>
-      <div class="audience-switch">
-        <button data-audience="kids">兒童班</button>
-        <button data-audience="adult">成人班</button>
-      </div>
+      <p>點進課程即可查看詳情並預約試堂</p>
       <p id="resultCount"></p>
       <div class="catalog-grid" id="catalogGrid"></div>
     </section>
@@ -87,13 +80,13 @@
           <li>學員作品展與藝術家分享會</li>
         </ul>
         <div class="course-query-actions">
-          <a class="button coral" href="#courses" data-jump-audience="kids">查看兒童課程 →</a>
-          <a class="button dark" href="#courses" data-jump-audience="adult">查看成人課程 →</a>
+          <a class="button coral" href="#courses">查看兒童課程 →</a>
+          <a class="button dark" href="#courses">查看成人課程 →</a>
         </div>
       </div>
     </section>
   </main>
-  <script src="js/data.js?v=20260920-trial"></script>
-  <script src="js/site.js?v=20260925-noteacher"></script>
+  <script src="js/data.js?v=20261203-about"></script>
+  <script src="js/site.js?v=20261203-cover"></script>
 </body>
 </html>

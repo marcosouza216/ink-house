@@ -2,6 +2,11 @@
 	.course-class{display:inline-block;margin:2px 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em}.detail-layout{display:grid;grid-template-columns:.85fr 1.15fr;gap:8%;align-items:start}.course-detail-page{padding-top:150px}.detail-placeholder{height:560px}.detail-info h1{font-family:Yomogi;font-size:52px;line-height:1.25;margin:12px 0}.detail-meta{display:grid;grid-template-columns:1fr 1fr;border:2px solid;margin:30px 0}.detail-meta div{padding:18px;border-bottom:1px dashed;border-right:1px dashed}.detail-meta span{display:block;font-size:9px;letter-spacing:.12em}.detail-info ul{padding-left:20px}.detail-actions{display:flex;gap:18px;margin-top:35px}.full-schedule{background:var(--cream)}.registration-layout{display:grid;grid-template-columns:.8fr 1.2fr;gap:8%}.selected-course{border:2px solid;background:var(--yellow);padding:25px;box-shadow:6px 6px 0;margin-top:30px}.registration-form{background:white;border:2px solid;padding:35px;box-shadow:8px 8px 0}.conditional-field[hidden]{display:none}.home-choice{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:35px}.home-choice a{border:2px solid;padding:25px;background:white;box-shadow:5px 5px 0;font-family:Yomogi;font-size:25px}.home-featured{padding:100px 10vw;background:var(--pink)}
 .full-badge{display:inline-block;margin:0 8px 8px 0;padding:4px 9px;border-radius:99px;background:var(--coral);color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em}
 #courseDetail{max-width:860px;margin:0 auto}
+.course-banner{position:relative;aspect-ratio:4.3/1;height:auto;margin:0 0 36px;overflow:hidden;border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink);background:var(--green,#b6e388)}
+.course-banner img,.course-banner .course-banner-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.course-banner .course-banner-fallback{display:grid;place-items:center;font-size:90px}
+.course-banner:after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(38,26,20,.62) 0%,rgba(38,26,20,.18) 42%,transparent 70%)}
+.course-banner h1{position:absolute;left:28px;bottom:22px;z-index:1;margin:0;max-width:calc(100% - 56px);color:#fffaf0;font-family:var(--font-brand,"Alibaba PuHuiTi"),sans-serif;font-weight:800;font-size:clamp(32px,4.6vw,52px);line-height:1.25;text-shadow:0 2px 10px rgba(38,26,20,.45)}
 .work-block{margin:0 0 36px}
 .work-block h3{margin:0 0 12px;font-size:18px;letter-spacing:.08em}
 .course-story .course-intro{margin:0 0 16px}
@@ -55,7 +60,21 @@
 .registration-form .draw-question{border:0;padding:0;margin:0 0 18px}
 .registration-form .draw-question legend,.registration-form .draw-question .consent,.registration-form .draw-question .consent span{font-family:"Noto Sans TC",sans-serif;font-size:16px;font-weight:700;letter-spacing:0}
 .registration-form .draw-question legend{margin-bottom:8px;padding:0}
-.home-courses h2{margin:0 0 10px;font-size:clamp(32px,4vw,52px)}
+.about-page h1{font-family:var(--font-brand,"Alibaba PuHuiTi"),sans-serif;font-weight:800;font-size:clamp(38px,5vw,64px);line-height:1.25;margin:0 0 18px}
+.home-slideshow:not(:has(.hero-copy)){grid-template-rows:540px}
+.home-slideshow:not(:has(.hero-copy)) .hero-slides{min-height:540px;height:540px}
+@media(max-width:800px){.home-slideshow:not(:has(.hero-copy)){grid-template-rows:380px}.home-slideshow:not(:has(.hero-copy)) .hero-slides{min-height:380px;height:380px}}
+.about-body{max-width:760px;font-size:16px;line-height:1.9}
+.about-body p{margin:0 0 16px}
+.teacher-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px;margin-top:40px}
+.teacher-card{background:var(--paper,#fffaf0);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink);overflow:hidden}
+.teacher-card img,.teacher-photo{display:block;width:100%;height:280px;object-fit:cover;background:var(--green,#b6e388)}
+.teacher-card div{padding:18px 20px 22px}
+.teacher-card h3{margin:0;font-size:22px}
+.teacher-role{margin:4px 0 10px;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--coral)}
+.teacher-card p{margin:0;font-size:14px;line-height:1.75}
+@media(max-width:560px){.teacher-card img,.teacher-photo{height:220px}}
+
 .home-courses .catalog-grid{margin-top:8px}
 footer{display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:48px 10vw 28px}
 footer .brand{display:block;width:max-content;transform:none}
@@ -74,4 +93,4 @@ footer .brand{display:block;width:max-content;transform:none}
 .footer-nav a:hover{opacity:1}
 .footer-bottom small{font-size:11px;opacity:.55;letter-spacing:.08em}
 .copy-status{min-height:1.2em;margin:0;font-size:12px;opacity:.85}
-@media(max-width:850px){.catalog-grid{grid-template-columns:1fr}.detail-layout,.registration-layout{grid-template-columns:1fr}.registration-layout,.registration-form{min-width:0;max-width:100%}.registration-form{padding:24px 18px}.detail-placeholder{height:380px}.course-detail-page{padding-top:88px;padding-bottom:56px}.page-hero{padding:120px 24px 60px}.page-content{padding:55px 24px 90px}.detail-info h1{font-size:34px;margin-top:8px}.detail-meta{margin:18px 0}.detail-actions{flex-direction:column;align-items:stretch;gap:12px;margin-top:22px}.detail-actions .button{min-width:0;width:100%;justify-content:center}.home-choice{grid-template-columns:1fr}.home-featured{padding:75px 24px}footer{padding:36px 24px 22px}.footer-icons{gap:10px 8px}.footer-bottom{flex-direction:column;align-items:flex-start}}
+@media(max-width:850px){.course-banner{aspect-ratio:auto;height:200px}.course-banner h1{left:18px;bottom:14px;font-size:30px}.catalog-grid{grid-template-columns:1fr}.detail-layout,.registration-layout{grid-template-columns:1fr}.registration-layout,.registration-form{min-width:0;max-width:100%}.registration-form{padding:24px 18px}.detail-placeholder{height:380px}.course-detail-page{padding-top:88px;padding-bottom:56px}.page-hero{padding:120px 24px 60px}.page-content{padding:55px 24px 90px}.detail-info h1{font-size:34px;margin-top:8px}.detail-meta{margin:18px 0}.detail-actions{flex-direction:column;align-items:stretch;gap:12px;margin-top:22px}.detail-actions .button{min-width:0;width:100%;justify-content:center}.home-choice{grid-template-columns:1fr}.home-featured{padding:75px 24px}footer{padding:36px 24px 22px}.footer-icons{gap:10px 8px}.footer-bottom{flex-direction:column;align-items:flex-start}}

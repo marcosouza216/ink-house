@@ -89,7 +89,7 @@ create table public.registrations (
 
 create table public.site_photos (
   id uuid primary key default gen_random_uuid(),
-  placement text not null check (placement in ('slideshow', 'about-large', 'about-small')),
+  placement text not null check (placement in ('slideshow', 'about-slideshow', 'about-large', 'about-small')),
   image_url text not null,
   alt_text text not null default '',
   sort_order integer not null default 0,

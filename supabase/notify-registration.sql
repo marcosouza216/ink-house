@@ -68,6 +68,10 @@ declare
   from_address text;
   course_names text;
   preferred text;
+  chosen_time text;
+  extra_time text;
+  drawing text;
+  part text;
   ids uuid[];
   request_id bigint;
   html text;
@@ -101,6 +105,19 @@ begin
   where id = any(ids);
 
   preferred := coalesce(nullif(preferred_time, ''), '現有課堂時間可以');
+  foreach part in array regexp_split_to_array(preferred, '[｜；]')
+  loop
+    part := btrim(part);
+    if part = '' then
+      continue;
+    elsif part like '畫畫經驗：%' then
+      drawing := nullif(regexp_replace(part, '^畫畫經驗：', ''), '');
+    elsif part like '其他合適時間：%' then
+      extra_time := nullif(regexp_replace(part, '^其他合適時間：', ''), '');
+    elsif chosen_time is null then
+      chosen_time := part;
+    end if;
+  end loop;
   html := concat(
     '<div style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;line-height:1.7;color:#333;max-width:560px">',
     '<h2 style="color:#542a22;font-weight:600">賞心學堂收到新報名</h2>',
@@ -120,8 +137,14 @@ begin
     '<tr><td style="padding:6px 20px 6px 0;color:#888">課程</td><td>',
     replace(replace(replace(coalesce(course_names, '—'), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'),
     '</td></tr>',
-    '<tr><td style="padding:6px 20px 6px 0;color:#888">偏好時間</td><td>',
-    replace(replace(replace(preferred, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'),
+    '<tr><td style="padding:6px 20px 6px 0;color:#888;white-space:nowrap">選擇時間</td><td>',
+    replace(replace(replace(coalesce(nullif(chosen_time, ''), '—'), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'),
+    '</td></tr>',
+    '<tr><td style="padding:6px 20px 6px 0;color:#888">其他合適時間</td><td>',
+    replace(replace(replace(coalesce(extra_time, '—'), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'),
+    '</td></tr>',
+    '<tr><td style="padding:6px 20px 6px 0;color:#888">畫畫經驗</td><td>',
+    replace(replace(replace(coalesce(drawing, '—'), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'),
     '</td></tr>',
     '<tr><td style="padding:6px 20px 6px 0;color:#888">報名時間</td><td>',
     to_char(coalesce(created_at, now()) at time zone 'Asia/Macau', 'YYYY-MM-DD HH24:MI'),
@@ -210,7 +233,12 @@ begin
     new.student_age,
     new.phone,
     new.wechat,
-    new.preferred_time,
+    case
+      when coalesce(new.selected_time, '') <> ''
+        and position(new.selected_time in coalesce(new.preferred_time, '')) = 0
+        then new.selected_time || '｜' || coalesce(new.preferred_time, '')
+      else new.preferred_time
+    end,
     new.course_ids,
     new.course_id,
     new.created_at

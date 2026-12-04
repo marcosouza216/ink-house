@@ -1,10 +1,11 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-let view='overview',courseTab='kids',courses=[],signups=[],photos=[],photosError='';
+let view='overview',courseTab='kids',courses=[],signups=[],photos=[],photosError='',aboutSettings={};
 	let signupFilter={audience:'',courseId:'',month:'',q:''};
 const DAYS=['日','一','二','三','四','五','六'];
+const CALENDAR_COLORS=['#F94144','#2D9CDB','#9B5DE5','#2A9D8F','#F3722C','#F15BB5','#4361EE','#E63946','#00B4D8','#FB8500','#06D6A0','#FFD166'];
 $$('[data-close-modal]').forEach(button=>button.onclick=()=>{const dialog=$('#modal');if(dialog.open)dialog.close('cancel')});
 {const style=document.createElement('link');style.rel='stylesheet';style.href='css/brand.css?v=20260919-admin';document.head.appendChild(style)}$$('.brand').forEach(brand=>brand.innerHTML='<img class="brand-logo" src="assets/images/logo-cropped.png" alt="賞心學堂 Ink House">');
-const titles={overview:'營運總覽',courses:'課程管理',photos:'主頁照片',signups:'報名名單'},audienceName={kids:'兒童班',adult:'成人班'};
+const titles={overview:'營運總覽',courses:'課程管理',photos:'主頁照片',about:'關於我們',signups:'報名名單'},audienceName={kids:'兒童班',adult:'成人班'};
 $('#loginForm').onsubmit=async event=>{event.preventDefault();$('#loginError').textContent='';const data=Object.fromEntries(new FormData(event.target)),button=event.submitter;button.disabled=true;try{await InkData.signIn(data.email,data.password);await showDashboard()}catch(error){$('#loginError').textContent=error.message}finally{button.disabled=false}};
 async function loadData(){
   [courses,signups]=await Promise.all([InkData.courses(true),InkData.signups()]);
@@ -17,6 +18,7 @@ async function loadData(){
   ];
   courses=courses.map(course=>course.slug==='kids-5-14'&&!course.tracks?.length?{...course,tracks:fallback}:course);
   try{photos=await InkData.sitePhotos();photosError=''}catch(error){photos=[];photosError=error.message}
+  try{aboutSettings=await InkData.siteSettings(['about_kicker','about_title','about_body','about_teachers'])}catch{aboutSettings={}}
 }
 async function showDashboard(){$('#loginScreen').hidden=true;$('#dashboard').hidden=false;try{await loadData();render()}catch(error){InkData.signOut();$('#dashboard').hidden=true;$('#loginScreen').hidden=false;$('#loginError').textContent=`無法讀取後台資料：${error.message}`}}
 InkData.ready.then(()=>{if(InkData.isSignedIn())showDashboard()}).catch(error=>$('#loginError').textContent=error.message);$('#logout').onclick=()=>{InkData.signOut();location.reload()};
@@ -51,6 +53,7 @@ function render(){
   if(view==='courses')renderCourses();
   if(view==='signups')renderSignups();
   if(view==='photos')renderPhotos();
+  if(view==='about')renderAbout();
 }
 
 window.setCourseTab=tab=>{courseTab=tab;renderCourses()};
@@ -195,11 +198,13 @@ function readTracks(){
   }).filter(track=>track.short||track.name);
 }
 
-function openCropEditor({src,x=50,y=50,s=1,cover=false,wide=false,onDone}){
+function openCropEditor({src,x=50,y=50,s=1,cover=false,wide=false,banner=false,onDone}){
   const dialog=$('#cropDialog'),frame=$('#cropFrame'),img=$('#cropImage');
   if(!dialog||!frame||!img)return;
-  frame.classList.toggle('cover',cover);
-  frame.classList.toggle('wide',wide);
+  frame.classList.toggle('banner',banner);
+  frame.classList.toggle('cover',cover&&!banner);
+  frame.classList.toggle('wide',wide&&!banner);
+  dialog.classList.toggle('banner',banner);
   img.src=src;
   let scale=1,tx=0,ty=0,coverScale=1;
   const pointers=new Map();
@@ -292,6 +297,8 @@ function bindCourseForm(){
   audience?.addEventListener('change',sync);
   sync();
   $('#addWeeklySlot')?.addEventListener('click',()=>{$('#weeklySlotList')?.insertAdjacentHTML('beforeend',slotRowHtml());bindRemove()});
+  $$('.color-swatches input[name=color]').forEach(input=>input.addEventListener('change',()=>{const custom=$('[name=customColor]');if(custom){custom.value=input.value;custom.dataset.touched=''}}));
+  $('[name=customColor]')?.addEventListener('input',event=>{event.target.dataset.touched='1';$$('.color-swatches input[name=color]').forEach(input=>{input.checked=false})});
   $('#addSessionDate')?.addEventListener('click',()=>{$('#sessionDateList')?.insertAdjacentHTML('beforeend',dateRowHtml());bindRemove()});
   $('#addTrack')?.addEventListener('click',()=>{$('#trackList')?.insertAdjacentHTML('beforeend',trackCardHtml());bindRemove()});
   function bindRemove(){
@@ -325,7 +332,7 @@ function bindCourseForm(){
     });
   }
   bindRemove();
-  bindImagePreview();
+  bindImagePreview({banner:true});
 }
 
 window.openCourse=(id,defaultAudience)=>{
@@ -346,6 +353,7 @@ window.openCourse=(id,defaultAudience)=>{
     <label>教學特色／堂數（選填）<input name="level" placeholder="例如：4 堂課 · 每堂 3 小時" value="${esc(c.level||'')}"></label>
     <label>一句標語（選填）<input name="label" placeholder="例如：輕鬆趣味引導教學" value="${esc(c.label||'')}"></label>
     <label>上課老師<input name="teacher" value="${esc(c.teacher||'老師待定')}"></label>
+    <div class="color-field"><span class="slot-label">月曆顏色（沒選的話，月曆會自動配色）</span><div class="color-swatches">${CALENDAR_COLORS.map(color=>`<label class="swatch" style="--swatch:${color}"><input type="radio" name="color" value="${color}" ${color.toLowerCase()===(c.color||'').toLowerCase()?'checked':''}><span></span></label>`).join('')}<label class="swatch custom">自訂<input type="color" name="customColor" value="${/^#[0-9a-fA-F]{6}$/.test(c.color||'')?c.color:'#c5dcae'}"></label></div></div>
     <div class="admin-form-row">
       <label>試堂費／材料費 MOP<input type="number" name="priceMop" min="0" value="${c.priceMop??(c.audience==='kids'?100:'')}"></label>
       <label>名額<input type="number" name="capacity" min="0" placeholder="滿額後顯示已滿" value="${c.capacity??''}"></label>
@@ -368,12 +376,12 @@ window.openCourse=(id,defaultAudience)=>{
       <label>課程注重重點（一行一項）<textarea name="focusText">${esc((c.focus||[]).join('\n'))}</textarea></label>
       ${c.id&&c.audience!=='adult'?`<p class="slot-label">專業分項（素描、動漫、水彩等）請在課程列表分開編輯。目前 ${c.tracks?.length||0} 個分項。</p>`:''}
     </div>
-    <div class="cover-field"><span class="slot-label">課程封面 · 點圖片拖動、縮放調整位置</span><input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp,image/gif">
+    <div class="cover-field"><span class="slot-label">課程封面 · 比例與主頁課程卡、課程內頁橫幅相同，點圖片拖動、縮放調整位置</span><input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp,image/gif">
       <div class="cover-pos" id="coverPosWrap" ${c.imageUrl?'':'hidden'}>
         <input type="hidden" name="imageX" value="${parseImagePos(c.imageUrl).x}">
         <input type="hidden" name="imageY" value="${parseImagePos(c.imageUrl).y}">
         <input type="hidden" name="imageS" value="${parseImagePos(c.imageUrl).s}">
-        <img id="coverPreview" src="${esc(cleanImageUrl(c.imageUrl))}" alt="目前課程圖片" style="display:block;width:100%;max-height:220px;object-fit:cover;margin-top:10px;object-position:${parseImagePos(c.imageUrl).x}% ${parseImagePos(c.imageUrl).y}%;transform:scale(${parseImagePos(c.imageUrl).s});transform-origin:${parseImagePos(c.imageUrl).x}% ${parseImagePos(c.imageUrl).y}%">
+        <img id="coverPreview" src="${esc(cleanImageUrl(c.imageUrl))}" alt="目前課程圖片" style="display:block;width:100%;aspect-ratio:4.3/1;object-fit:cover;margin-top:10px;cursor:pointer;object-position:${parseImagePos(c.imageUrl).x}% ${parseImagePos(c.imageUrl).y}%;transform:scale(${parseImagePos(c.imageUrl).s});transform-origin:${parseImagePos(c.imageUrl).x}% ${parseImagePos(c.imageUrl).y}%">
       </div>
     </div>
     <label>老師作品（直向顯示，點圖可拖動縮放）<input type="file" name="teacherWorkFiles" accept="image/jpeg,image/png,image/webp,image/gif" multiple><div class="thumb-row" data-kind="teacher">${thumbsHtml(c.teacherWorks,'teacher')}</div></label>
@@ -406,7 +414,7 @@ window.openCourse=(id,defaultAudience)=>{
       ...data,
       id:c.id,
       slug:c.slug,
-      color:c.color,
+      color:$('[name=customColor]')?.dataset.touched?data.customColor:(data.color||c.color),
       icon:c.icon,
       imageUrl,
       teacherWorks,
@@ -514,8 +522,9 @@ function bindImagePreview(opts={}){
       x:Number($('[name=imageX]')?.value||50),
       y:Number($('[name=imageY]')?.value||50),
       s:Number($('[name=imageS]')?.value||1),
-      cover:opts.cover!==false&&!opts.wide,
-      wide:Boolean(opts.wide),
+      cover:!opts.banner&&opts.cover!==false&&!opts.wide,
+      wide:!opts.banner&&Boolean(opts.wide),
+      banner:Boolean(opts.banner),
       onDone:({x,y,s})=>applyCover(x,y,s)
     });
   });
@@ -524,7 +533,7 @@ function bindImagePreview(opts={}){
     if(!fileInput.files[0])return;
     const target=preview||Object.assign(document.createElement('img'),{id:'coverPreview'});
     target.src=URL.createObjectURL(fileInput.files[0]);
-    target.style='display:block;width:100%;max-height:220px;object-fit:cover;margin-top:10px;cursor:pointer';
+    target.style=opts.banner?'display:block;width:100%;aspect-ratio:4.3/1;object-fit:cover;margin-top:10px;cursor:pointer':'display:block;width:100%;max-height:220px;object-fit:cover;margin-top:10px;cursor:pointer';
     if(!preview)fileInput.parentElement.appendChild(target);
     if(wrap)wrap.hidden=false;
     applyCover(50,50,1);
@@ -541,8 +550,8 @@ function renderPhotos(){
     openCropEditor({
       src:cleanImageUrl(photo.imageUrl),
       x:pos.x,y:pos.y,s:pos.s,
-      cover:photo.placement!=='slideshow',
-      wide:photo.placement==='slideshow',
+      cover:photo.placement!=='slideshow'&&photo.placement!=='about-slideshow',
+      wide:photo.placement==='slideshow'||photo.placement==='about-slideshow',
       onDone:async ({x,y,s})=>{
         try{
           await InkData.saveSitePhoto({id:photo.id,placement:photo.placement,imageUrl:withImagePos(cleanImageUrl(photo.imageUrl),x,y,s),alt:photo.alt||'',sortOrder:photo.sortOrder||0});
@@ -557,3 +566,73 @@ window.openSlideshowPhoto=()=>{editor('新增輪播照片',`<div class="cover-fi
 window.openAboutPhoto=placement=>{const photo=photos.find(p=>p.placement===placement)||{},title=placement==='about-large'?'學堂空間照片':'創作過程照片',pos=parseImagePos(photo.imageUrl);editor(photo.id?`更換${title}`:`上傳${title}`,`<div class="cover-field"><span class="slot-label">點圖片拖動、縮放調整位置</span><input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp,image/gif" ${photo.imageUrl?'':'required'}><div class="cover-pos" id="coverPosWrap" ${photo.imageUrl?'':'hidden'}><input type="hidden" name="imageX" value="${pos.x}"><input type="hidden" name="imageY" value="${pos.y}"><input type="hidden" name="imageS" value="${pos.s}"><img id="coverPreview" src="${esc(cleanImageUrl(photo.imageUrl))}" alt="目前照片" style="display:block;width:100%;max-height:220px;object-fit:cover;margin-top:10px;cursor:pointer;object-position:${pos.x}% ${pos.y}%;transform:scale(${pos.s});transform-origin:${pos.x}% ${pos.y}%"></div></div><label>說明文字（選填）<input name="alt" value="${esc(photo.alt)}"></label>`,async data=>{const file=data.imageFile;const form=$('#editorForm');let imageUrl=cleanImageUrl(photo.imageUrl||'');if(file instanceof File&&file.size>0)imageUrl=await InkData.uploadCourseImage(file,'homepage',{crop:false});if(!imageUrl)throw new Error('請選擇照片');imageUrl=withImagePos(imageUrl,form.imageX?.value,form.imageY?.value,form.imageS?.value);await InkData.saveSitePhoto({id:photo.id,placement,imageUrl,alt:data.alt||'',sortOrder:photo.sortOrder||0})});bindImagePreview({cover:true})};
 window.movePhoto=async(id,dir)=>{const slides=slideshowPhotos();const index=slides.findIndex(p=>p.id===id),next=index+dir;if(index<0||next<0||next>=slides.length)return;try{await Promise.all([InkData.saveSitePhoto({...slides[index],sortOrder:slides[next].sortOrder}),InkData.saveSitePhoto({...slides[next],sortOrder:slides[index].sortOrder})]);await loadData();render()}catch(error){alert(`排序失敗：${error.message}`)}};
 window.removePhoto=async id=>{if(!confirm('確定要移除這張照片嗎？'))return;try{await InkData.deleteSitePhoto(id);await loadData();render()}catch(error){alert(`刪除失敗：${error.message}`)}};
+
+function aboutTeachers(){try{const list=JSON.parse(aboutSettings.about_teachers||'[]');return Array.isArray(list)?list:[]}catch{return []}}
+function aboutSlideshowPhotos(){return photos.filter(p=>p.placement==='about-slideshow').sort((a,b)=>a.sortOrder-b.sortOrder)}
+function renderAbout(){
+  const teachers=aboutTeachers();
+  const slides=aboutSlideshowPhotos();
+  $('#content').innerHTML=`<div class="panel"><div class="panel-head"><h2>輪播照片</h2><button class="add-button" onclick="openAboutSlideshowPhoto()">＋ 新增輪播照片</button></div><p class="slot-label">只顯示在關於我們頁，跟主頁輪播分開。</p>${slides.length?`<div class="photo-grid">${slides.map((p,i)=>photoCard(p,`<button onclick="moveAboutSlide('${p.id}',-1)" ${i===0?'disabled':''}>上移</button><button onclick="moveAboutSlide('${p.id}',1)" ${i===slides.length-1?'disabled':''}>下移</button><button class="delete" onclick="removePhoto('${p.id}')">刪除</button>`)).join('')}</div>`:'<div class="empty">尚未上傳。沒有照片時，關於我們頁會顯示預設圖。</div>'}</div>
+  <div class="panel"><div class="panel-head"><h2>頁面文字</h2></div>
+    <form id="aboutTextForm">
+      <label>小標<input name="about_kicker" value="${esc(aboutSettings.about_kicker||'ABOUT INK HOUSE')}"></label>
+      <label>標題<input name="about_title" value="${esc(aboutSettings.about_title||'關於我們')}"></label>
+      <label>內文（空一行分段）<textarea name="about_body" rows="8">${esc(aboutSettings.about_body||'放下對完美的執著，擁抱過程中的一切可能。以心為畫布，以藝術為語言。')}</textarea></label>
+      <button class="add-button" type="submit">儲存文字</button>
+    </form>
+    <p class="slot-label" id="aboutTextStatus"></p>
+  </div>
+  <div class="panel"><div class="panel-head"><h2>老師卡片</h2><button class="add-button" onclick="openTeacher()">＋ 新增老師</button></div>
+    ${teachers.length?`<div class="photo-grid">${teachers.map((teacher,index)=>`<div class="photo-card">${teacher.imageUrl?InkData.imgTag(teacher.imageUrl,teacher.name):'<div class="photo-empty">尚未上傳照片</div>'}<p><strong>${esc(teacher.name)}</strong><br><small>${esc(teacher.role||'')}</small></p><div class="actions"><button onclick="moveTeacher(${index},-1)" ${index===0?'disabled':''}>上移</button><button onclick="moveTeacher(${index},1)" ${index===teachers.length-1?'disabled':''}>下移</button><button onclick="openTeacher(${index})">編輯</button><button class="delete" onclick="removeTeacher(${index})">刪除</button></div></div>`).join('')}</div>`:'<div class="empty">尚未新增老師</div>'}
+  </div>`;
+  $('#aboutTextForm').onsubmit=async event=>{
+    event.preventDefault();
+    const data=Object.fromEntries(new FormData(event.target));
+    const button=event.submitter;button.disabled=true;
+    try{
+      await Promise.all(['about_kicker','about_title','about_body'].map(key=>InkData.saveSiteSetting(key,data[key]||'')));
+      aboutSettings={...aboutSettings,...data};
+      $('#aboutTextStatus').textContent='已儲存';
+    }catch(error){$('#aboutTextStatus').textContent=`儲存失敗：${error.message}`}
+    finally{button.disabled=false}
+  };
+}
+async function saveTeachers(list){await InkData.saveSiteSetting('about_teachers',JSON.stringify(list));aboutSettings.about_teachers=JSON.stringify(list)}
+window.openAboutSlideshowPhoto=()=>{editor('新增關於我們輪播照片',`<div class="cover-field"><span class="slot-label">點圖片拖動、縮放調整位置</span><input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp,image/gif" required><div class="cover-pos" id="coverPosWrap" hidden><input type="hidden" name="imageX" value="50"><input type="hidden" name="imageY" value="50"><input type="hidden" name="imageS" value="1"><img id="coverPreview" alt="預覽" style="display:block;width:100%;max-height:220px;object-fit:cover;margin-top:10px;cursor:pointer"></div></div><label>說明文字（選填）<input name="alt" placeholder="例如：學堂空間"></label>`,async data=>{const file=data.imageFile;if(!(file instanceof File)||!file.size)throw new Error('請選擇照片');const form=$('#editorForm');let imageUrl=await InkData.uploadCourseImage(file,'about',{crop:false});imageUrl=withImagePos(imageUrl,form.imageX?.value,form.imageY?.value,form.imageS?.value);const slides=aboutSlideshowPhotos();await InkData.saveSitePhoto({placement:'about-slideshow',imageUrl,alt:data.alt||'',sortOrder:slides.length?Math.max(...slides.map(p=>p.sortOrder))+10:0})});bindImagePreview({wide:true})};
+window.moveAboutSlide=async(id,dir)=>{const slides=aboutSlideshowPhotos();const index=slides.findIndex(p=>p.id===id),next=index+dir;if(index<0||next<0||next>=slides.length)return;try{await Promise.all([InkData.saveSitePhoto({...slides[index],sortOrder:slides[next].sortOrder}),InkData.saveSitePhoto({...slides[next],sortOrder:slides[index].sortOrder})]);await loadData();render()}catch(error){alert(`排序失敗：${error.message}`)}};
+window.openTeacher=(index)=>{
+  const teacher=Number.isInteger(index)?aboutTeachers()[index]:{};
+  const pos=parseImagePos(teacher?.imageUrl);
+  editor(Number.isInteger(index)?'編輯老師':'新增老師',`
+    <label>姓名<input name="name" required value="${esc(teacher?.name||'')}"></label>
+    <label>職稱（選填）<input name="role" placeholder="例如：水彩導師" value="${esc(teacher?.role||'')}"></label>
+    <label>介紹<textarea name="bio" rows="5">${esc(teacher?.bio||'')}</textarea></label>
+    <div class="cover-field"><span class="slot-label">照片 · 點圖片拖動、縮放調整位置</span><input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp,image/gif">
+      <div class="cover-pos" id="coverPosWrap" ${teacher?.imageUrl?'':'hidden'}>
+        <input type="hidden" name="imageX" value="${pos.x}"><input type="hidden" name="imageY" value="${pos.y}"><input type="hidden" name="imageS" value="${pos.s}">
+        <img id="coverPreview" src="${esc(cleanImageUrl(teacher?.imageUrl||''))}" alt="老師照片" style="display:block;width:100%;max-height:220px;object-fit:cover;margin-top:10px;cursor:pointer;object-position:${pos.x}% ${pos.y}%;transform:scale(${pos.s});transform-origin:${pos.x}% ${pos.y}%">
+      </div>
+    </div>`,async data=>{
+      const list=aboutTeachers();
+      const current=Number.isInteger(index)?list[index]:{};
+      const file=data.imageFile;
+      const form=$('#editorForm');
+      let imageUrl=cleanImageUrl(current.imageUrl||'');
+      if(file instanceof File&&file.size>0)imageUrl=await InkData.uploadCourseImage(file,'teachers',{crop:false});
+      imageUrl=withImagePos(imageUrl,form.imageX?.value,form.imageY?.value,form.imageS?.value);
+      const next={name:data.name,role:data.role||'',bio:data.bio||'',imageUrl};
+      if(Number.isInteger(index))list[index]=next;else list.push(next);
+      await saveTeachers(list);
+    },true);
+  bindImagePreview({cover:true});
+};
+window.moveTeacher=async(index,dir)=>{
+  const list=aboutTeachers();const next=index+dir;
+  if(next<0||next>=list.length)return;
+  [list[index],list[next]]=[list[next],list[index]];
+  try{await saveTeachers(list);render()}catch(error){alert(`排序失敗：${error.message}`)}
+};
+window.removeTeacher=async index=>{
+  if(!confirm('確定要刪除這位老師嗎？'))return;
+  try{await saveTeachers(aboutTeachers().filter((_,i)=>i!==index));render()}catch(error){alert(`刪除失敗：${error.message}`)}
+};

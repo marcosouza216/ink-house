@@ -178,13 +178,16 @@ function loadCatalog(courses) {
     .filter((course) => !HIDDEN_COURSE_SLUGS.has(course.slug) && course.name !== 'Test-918')
     .map(hydrateCourse)
     .map(applyKidsFee);
-  const have = new Set(list.map((course) => course.slug));
-  extras.filter((course) => !have.has(course.slug)).forEach((course) => list.push(course));
+  const bySlug = new Map(list.map((course) => [course.slug, course]));
+  extras.forEach((course) => {
+    const saved = bySlug.get(course.slug);
+    if (!saved) { list.push(course); return; }
+    if (!saved.imageUrl && course.imageUrl) saved.imageUrl = course.imageUrl;
+  });
   list.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
   return list;
 }
 
-let homeAudience = 'kids';
 let calendarAudience = 'kids';
 let redrawCatalog = () => {};
 let redrawCalendar = () => {};
@@ -196,19 +199,6 @@ function scrollToId(id) {
   url.hash = id;
   history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function setHomeAudience(next) {
-  if (!['kids', 'adult'].includes(next)) return;
-  homeAudience = next;
-  calendarAudience = next;
-  $$('#courses [data-audience], .home-courses [data-audience]').forEach((item) => item.classList.toggle('active', item.dataset.audience === next));
-  $$('[data-calendar-audience]').forEach((item) => item.classList.toggle('active', item.dataset.calendarAudience === next));
-  const url = new URL(location.href);
-  url.searchParams.set('audience', next);
-  history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
-  redrawCatalog();
-  redrawCalendar();
 }
 
 function setCalendarAudience(next) {
@@ -223,7 +213,7 @@ function setCalendarAudience(next) {
   if (document.querySelector(`link[href^="${href}"]`)) return;
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = `css/${href}?v=20260924-badge`;
+  stylesheet.href = `css/${href}?v=20261203-cover`;
   document.head.appendChild(stylesheet);
 });
 
@@ -266,6 +256,7 @@ function setupChrome() {
         <a href="index.html?audience=kids#courses">兒童課程</a>
         <a href="index.html?audience=adult#courses">成人課程</a>
         <a href="index.html#schedule">時間表</a>
+        <a href="about.html">關於我們</a>
         <a href="admin.html">登入後台</a>
       </div>
       <small>© 2026 INK HOUSE MACAO</small>
@@ -278,48 +269,51 @@ function setupChrome() {
 }
 
 function setupHomeSlideshow() {
-  const slideshow = $('.home-slideshow');
-  if (!slideshow) return;
-  const slides = $$('.hero-slide');
-  const dots = $('.slide-dots');
-  const prev = $('.slide-arrow.previous');
-  const next = $('.slide-arrow.next');
-  if (dots) dots.innerHTML = '';
-  if (!slides.length) return;
-  const showControls = slides.length > 1;
-  if (prev) prev.hidden = !showControls;
-  if (next) next.hidden = !showControls;
-  if (dots) dots.hidden = !showControls;
-  let current = 0;
-  let timer;
-  const show = (index) => {
-    current = (index + slides.length) % slides.length;
-    slides.forEach((slide, slideIndex) => slide.classList.toggle('active', slideIndex === current));
-    $$('.slide-dots button').forEach((dot, dotIndex) => dot.classList.toggle('active', dotIndex === current));
-    clearInterval(timer);
-    if (showControls) timer = setInterval(() => show(current + 1), 5000);
-  };
-  slides.forEach((slide, index) => {
-    const dot = document.createElement('button');
-    dot.type = 'button';
-    dot.setAttribute('aria-label', `查看第 ${index + 1} 張照片`);
-    dot.addEventListener('click', () => show(index));
-    if (dots) dots.appendChild(dot);
+  $$('.home-slideshow').forEach((slideshow) => {
+    const slides = [...slideshow.querySelectorAll('.hero-slide')];
+    const dots = slideshow.querySelector('.slide-dots');
+    const prev = slideshow.querySelector('.slide-arrow.previous');
+    const next = slideshow.querySelector('.slide-arrow.next');
+    if (dots) dots.innerHTML = '';
+    if (!slides.length) return;
+    const showControls = slides.length > 1;
+    if (prev) prev.hidden = !showControls;
+    if (next) next.hidden = !showControls;
+    if (dots) dots.hidden = !showControls;
+    let current = 0;
+    let timer;
+    const show = (index) => {
+      current = (index + slides.length) % slides.length;
+      slides.forEach((slide, slideIndex) => slide.classList.toggle('active', slideIndex === current));
+      if (dots) [...dots.children].forEach((dot, dotIndex) => dot.classList.toggle('active', dotIndex === current));
+      clearInterval(timer);
+      if (showControls) timer = setInterval(() => show(current + 1), 5000);
+    };
+    slides.forEach((_, index) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.setAttribute('aria-label', `查看第 ${index + 1} 張照片`);
+      dot.addEventListener('click', () => show(index));
+      if (dots) dots.appendChild(dot);
+    });
+    prev?.addEventListener('click', () => show(current - 1));
+    next?.addEventListener('click', () => show(current + 1));
+    slideshow.addEventListener('mouseenter', () => clearInterval(timer));
+    slideshow.addEventListener('mouseleave', () => { if (showControls) timer = setInterval(() => show(current + 1), 5000); });
+    show(0);
   });
-  prev?.addEventListener('click', () => show(current - 1));
-  next?.addEventListener('click', () => show(current + 1));
-  slideshow.addEventListener('mouseenter', () => clearInterval(timer));
-  slideshow.addEventListener('mouseleave', () => { if (showControls) timer = setInterval(() => show(current + 1), 5000); });
-  show(0);
 }
 
 function applyHomePhotos(photos) {
-  const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  const slides = photos.filter((photo) => photo.placement === 'slideshow').sort((a, b) => a.sortOrder - b.sortOrder);
-  const slidesWrap = $('.hero-slides');
-  if (slidesWrap && slides.length) {
-    slidesWrap.innerHTML = slides.map((photo, index) => `<div class="hero-slide${index === 0 ? ' active' : ''}">${InkData.imgTag(photo.imageUrl, photo.alt || '賞心學堂')}</div>`).join('');
-  }
+  const slidesFor = (placement) => photos.filter((photo) => photo.placement === placement).sort((a, b) => a.sortOrder - b.sortOrder);
+  const fillSlides = (selector, placement) => {
+    const slides = slidesFor(placement);
+    $$(selector).forEach((slidesWrap) => {
+      if (slides.length) slidesWrap.innerHTML = slides.map((photo, index) => `<div class="hero-slide${index === 0 ? ' active' : ''}">${InkData.imgTag(photo.imageUrl, photo.alt || '賞心學堂')}</div>`).join('');
+    });
+  };
+  fillSlides('.home-slideshow:not(.about-slideshow) .hero-slides', 'slideshow');
+  fillSlides('.about-slideshow .hero-slides', 'about-slideshow');
   const fillBlank = (element, photo, fallback) => {
     if (!element || !photo?.imageUrl) return;
     element.classList.add('has-image');
@@ -327,6 +321,19 @@ function applyHomePhotos(photos) {
   };
   fillBlank($('.about-pics .large'), photos.find((photo) => photo.placement === 'about-large'), '學堂空間');
   fillBlank($('.about-pics .small'), photos.find((photo) => photo.placement === 'about-small'), '創作過程');
+}
+
+function renderAboutPage(settings) {
+  if (!$('#aboutTitle')) return;
+  const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  if (settings.about_kicker) $('#aboutKicker').textContent = settings.about_kicker;
+  if (settings.about_title) $('#aboutTitle').textContent = settings.about_title;
+  const paragraphs = String(settings.about_body || '').split(/\n{2,}/).map((item) => item.trim()).filter(Boolean);
+  if (paragraphs.length) $('#aboutBody').innerHTML = paragraphs.map((item) => `<p>${escape(item).replace(/\n/g, '<br>')}</p>`).join('');
+  let teachers = [];
+  try { teachers = JSON.parse(settings.about_teachers || '[]'); } catch { teachers = []; }
+  if (!Array.isArray(teachers)) teachers = [];
+  $('#teacherGrid').innerHTML = teachers.filter((teacher) => teacher?.name).map((teacher) => `<article class="teacher-card">${teacher.imageUrl ? InkData.imgTag(teacher.imageUrl, teacher.name) : '<div class="teacher-photo blank"></div>'}<div><h3>${escape(teacher.name)}</h3>${teacher.role ? `<p class="teacher-role">${escape(teacher.role)}</p>` : ''}${teacher.bio ? `<p>${escape(teacher.bio)}</p>` : ''}</div></article>`).join('');
 }
 
 function clock(value) {
@@ -381,6 +388,23 @@ function eventTone(key, used) {
   return `--event:${bg};--event-ink:${fg}`;
 }
 
+function eventInk(hex) {
+  const value = String(hex || '').replace('#', '');
+  if (value.length !== 6) return '#fffaf0';
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 160 ? '#3a2a10' : '#fffaf0';
+}
+
+function courseEventStyle(course, key, used) {
+  const chosen = String(course?.color || '').trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(chosen) && chosen.toLowerCase() !== '#c5dcae') {
+    return `--event:${chosen};--event-ink:${eventInk(chosen)}`;
+  }
+  return eventTone(key, used);
+}
+
 function eventStyleMap(sessions, courses) {
   const used = new Set();
   const map = {};
@@ -388,7 +412,7 @@ function eventStyleMap(sessions, courses) {
     const course = courses.find((item) => item.id === session.courseId);
     if (!course) return;
     const key = eventKey(course, session.trackId);
-    if (!map[key]) map[key] = eventTone(key, used);
+    if (!map[key]) map[key] = courseEventStyle(course, key, used);
   });
   return map;
 }
@@ -481,6 +505,14 @@ function kidsCourses(courses) {
 
 function courseCover(course) {
   return course.imageUrl || '';
+}
+
+function courseBanner(course) {
+  const cover = courseCover(course);
+  const photo = cover
+    ? InkData.imgTag(cover, course.name)
+    : `<span class="course-banner-fallback" style="background:${course.color || '#c5dcae'}"><b>${course.icon || '藝'}</b></span>`;
+  return `<div class="course-banner">${photo}<h1>${course.name}</h1></div>`;
 }
 
 function courseWorks(course, kind) {
@@ -636,32 +668,17 @@ function bindCourseCards() {
 
 function renderCatalog(courses) {
   if (!$('#catalogGrid')) return;
-  const requested = new URLSearchParams(location.search).get('audience');
-  if (['kids', 'adult'].includes(requested)) {
-    homeAudience = requested;
-    calendarAudience = requested;
-  }
   const render = () => {
-    const list = homeAudience === 'kids' ? kidsCourses(courses) : courses.filter((course) => course.audience === 'adult');
-    const groups = courseFamilies(list);
-    $('#catalogGrid').innerHTML = groups.length ? groups.map(courseCard).join('') : '<p class="empty-state">暫時沒有課程</p>';
+    const kids = courseFamilies(kidsCourses(courses));
+    const adults = courseFamilies(courses.filter((course) => course.audience === 'adult'));
+    const divider = kids.length && adults.length ? '<h3 class="catalog-divider">成人班</h3>' : '';
+    const head = kids.length ? '<h3 class="catalog-divider">兒童班</h3>' : '';
+    const groups = [...kids, ...adults];
+    $('#catalogGrid').innerHTML = groups.length ? head + kids.map(courseCard).join('') + divider + adults.map(courseCard).join('') : '<p class="empty-state">暫時沒有課程</p>';
     if ($('#resultCount')) $('#resultCount').textContent = `共 ${groups.length} 個課程`;
     bindCourseCards();
-    $$('#courses [data-audience], .home-courses [data-audience]').forEach((item) => item.classList.toggle('active', item.dataset.audience === homeAudience));
   };
   redrawCatalog = render;
-  $$('#courses [data-audience], .home-courses [data-audience]').forEach((button) => {
-    button.addEventListener('click', () => setHomeAudience(button.dataset.audience));
-  });
-  $$('[data-jump-audience]').forEach((link) => {
-    link.addEventListener('click', (event) => {
-      const next = link.dataset.jumpAudience;
-      if (!next) return;
-      event.preventDefault();
-      setHomeAudience(next);
-      scrollToId('courses');
-    });
-  });
   render();
 }
 
@@ -792,15 +809,15 @@ function renderDetail(courses) {
     </section>
     <div class="detail-actions course-cta">${cta}</div>`;
 
+  const banner = courseBanner(course);
+
   if (course.tracks?.length) {
     const current = course.tracks.find((track) => track.id === params.get('track')) || course.tracks[0];
     $('#courseDetail').innerHTML = `
+    ${banner}
     <div id="teacherWorksTop">${workStack(current.teacherWorks)}</div>
     <div class="detail-info">
       ${full}
-      <span class="audience-badge">${course.audience === 'kids' ? '兒童班' : '成人班'}</span>
-      <p class="kicker">${course.category}${course.age ? ` · ${course.age}` : ''}</p>
-      <h1>${course.name}</h1>
       ${course.level ? `<p class="course-tagline">${noStop(course.level)}</p>` : ''}
       <div class="audience-switch track-switch">
         ${trackSwitchTracks(course.tracks).map((track) => `<button type="button" data-track="${track.id}" class="${track.id === current.id || (track.id === 'acrylic' && current.id === 'large-acrylic') ? 'active' : ''}">${trackSwitchLabel(track)}</button>`).join('')}
@@ -817,12 +834,10 @@ function renderDetail(courses) {
   }
 
   $('#courseDetail').innerHTML = `
+    ${banner}
     ${workStack(courseWorks(course, 'teacher'))}
     <div class="detail-info">
       ${full}
-      <span class="audience-badge">${course.audience === 'kids' ? '兒童班' : '成人班'}</span>
-      <p class="kicker">${course.category}${course.age ? ` · ${course.age}` : ''}</p>
-      <h1>${course.name}</h1>
       ${course.level ? `<p class="course-tagline">${noStop(course.level)}</p>` : ''}
       ${courseStoryHtml(course)}
       ${meta}
@@ -855,7 +870,7 @@ function bindCourseCalendar(family) {
     const tones = {};
     const styleFor = (item, trackId) => {
       const key = eventKey(item, trackId);
-      if (!tones[key]) tones[key] = eventTone(key, usedTones);
+      if (!tones[key]) tones[key] = courseEventStyle(item, key, usedTones);
       return tones[key];
     };
     $('#courseCalMonth').textContent = `${year} 年 ${month + 1} 月`;
@@ -1058,7 +1073,7 @@ function setupRegistration(courses) {
     if (mode === 'kids' && !age) { $('#formStatus').textContent = '請填寫學生年齡'; return; }
     if (mode === 'kids' && !drawing) { $('#formStatus').textContent = '請選擇有沒有接觸過畫畫'; return; }
     const selectedTime = mode === 'kids' ? form.selectedTime.value : courseScheduleText(course);
-    const preferredParts = [];
+    const preferredParts = [selectedTime || '現有課堂時間可以'];
     if (extraTime) preferredParts.push(`其他合適時間：${extraTime}`);
     if (drawing) preferredParts.push(`畫畫經驗：${drawing}`);
     const button = event.submitter;
@@ -1071,7 +1086,7 @@ function setupRegistration(courses) {
         wechat,
         courseIds: [course.id],
         selectedTime,
-        preferredTime: preferredParts.join('；') || selectedTime,
+        preferredTime: preferredParts.join('｜'),
         feeType: course.feeLabel,
         feeMop: course.priceMop
       });
@@ -1106,6 +1121,9 @@ async function init() {
     await InkData.ready;
     if ($('.home-slideshow') || $('.about-pics')) {
       try { applyHomePhotos(await InkData.sitePhotos()); } catch {}
+    }
+    if ($('#aboutTitle')) {
+      try { renderAboutPage(await InkData.siteSettings(['about_kicker', 'about_title', 'about_body', 'about_teachers'])); } catch {}
     }
   } catch {}
   setupHomeSlideshow();
