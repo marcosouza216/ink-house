@@ -222,9 +222,14 @@ function setupChrome() {
   $('.menu-button')?.addEventListener('click', () => $('.site-header nav')?.classList.toggle('open'));
   $$('.site-header nav a').forEach((link) => link.addEventListener('click', () => $('.site-header nav')?.classList.remove('open')));
   document.querySelector('footer')?.remove();
+  const showMap = Boolean(document.querySelector('.about-page'));
+  const mapQuery = '22.18929,113.55131';
+  const mapLabel = encodeURIComponent('賞心學堂 建興龍廣場');
+  const mapLink = `https://maps.google.com/?q=${mapQuery}+(${mapLabel})`;
   document.body.insertAdjacentHTML('beforeend', `<footer id="contact">
     <a class="brand" href="index.html#home"><img class="brand-logo" src="assets/images/logo-cropped.png" alt="賞心學堂 Ink House"></a>
-    <a class="footer-address" href="https://maps.google.com/?q=澳門皇朝建興龍廣場" target="_blank" rel="noreferrer">澳門皇朝建興龍廣場 22 樓 LM 座</a>
+    <a class="footer-address" href="${mapLink}" target="_blank" rel="noreferrer">澳門皇朝建興龍廣場 22 樓 LM 座</a>
+    ${showMap ? `<iframe class="footer-map" title="賞心學堂位置地圖" src="https://maps.google.com/maps?q=${mapQuery}+(${mapLabel})&z=17&hl=zh-TW&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>` : ''}
     <div class="footer-icons">
       <a class="footer-icon" href="tel:+85362754126">
         <span class="icon-disk">
